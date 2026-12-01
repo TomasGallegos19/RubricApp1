@@ -19,7 +19,8 @@ Aplicación móvil para Android hecha en Kotlin para gestionar y registrar evalu
 
 ## APK firmado y llave (.jks)
 - El ejecutable firmado (`app-release.apk`) se genera desde Android Studio con la llave `rubricapp-key.jks` en modo `release` (`isMinifyEnabled = false`).
-- *(Opcional)* Aquí puedes pegar una captura de pantalla de tu carpeta `llaveAPK` o del diálogo de firma en Android Studio.
+<img width="917" height="470" alt="image" src="https://github.com/user-attachments/assets/f70f2ef1-4f61-417e-8872-95beaed82bab" />
+
 
 1. Clona este repositorio:
    ```bash
