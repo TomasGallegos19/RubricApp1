@@ -9,7 +9,17 @@ Aplicación móvil para Android hecha en Kotlin para gestionar y registrar evalu
 - **Sincronización con la nube y respaldo local:** los datos se guardan en un backend desplegado en Render con PostgreSQL (Neon) y también se respaldan localmente con Room.
 - **API externa:** incluye consumo de una API externa de referencia para feriados.
 
-## Cómo probarlo
+## Integrantes
+- Tomás Gallegos
+- Cristóbal Zurita
+
+## Endpoints utilizados
+- **Microservicio propio (Render):** `https://rubricapp-backend.onrender.com/api/v1/evaluaciones` (`GET`, `POST`, `PUT`, `DELETE`) y `/api/health`
+- **API externa (Nager.Date):** `https://date.nager.at/api/v3/PublicHolidays/{anio}/CL` (feriados de Chile en español)
+
+## APK firmado y llave (.jks)
+- El ejecutable firmado (`app-release.apk`) se genera desde Android Studio con la llave `rubricapp-key.jks` en modo `release` (`isMinifyEnabled = false`).
+- *(Opcional)* Aquí puedes pegar una captura de pantalla de tu carpeta `llaveAPK` o del diálogo de firma en Android Studio.
 
 1. Clona este repositorio:
    ```bash
