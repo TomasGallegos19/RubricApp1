@@ -13,4 +13,4 @@ Aplicación móvil para Android hecha en Kotlin para gestionar y registrar evalu
 
 1. Clona este repositorio:
    ```bash
-   git clone [https://github.com/TomasGallegos19/RubricApp1.git](https://github.com/TomasGallegos19/RubricApp1.git)
+   git clone [https://github.com/TomasGallegos19/RubricApp1.git]
