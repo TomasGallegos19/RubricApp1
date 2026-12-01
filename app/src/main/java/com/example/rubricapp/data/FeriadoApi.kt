@@ -7,18 +7,18 @@ import retrofit2.http.GET
 import retrofit2.http.Path
 
 data class FeriadoDto(
-    @SerializedName("id") val id: Int,
-    @SerializedName("title") val nombre: String,
-    @SerializedName("body") val fecha: String
+    val id: Int = 0,
+    @SerializedName("localName") val nombre: String,
+    @SerializedName("date") val fecha: String
 )
 
 interface FeriadoApiService {
-    @GET("posts/{id}")
-    suspend fun obtenerFeriados(@Path("id") id: Int = 1): FeriadoDto
+    @GET("api/v3/PublicHolidays/{anio}/CL")
+    suspend fun obtenerFeriados(@Path("anio") anio: Int = 2026): List<FeriadoDto>
 }
 
 object FeriadoApiClient {
-    private const val BASE_URL = "https://jsonplaceholder.typicode.com/"
+    private const val BASE_URL = "https://date.nager.at/"
 
     val service: FeriadoApiService by lazy {
         Retrofit.Builder()

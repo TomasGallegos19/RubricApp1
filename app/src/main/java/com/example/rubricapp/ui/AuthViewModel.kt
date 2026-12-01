@@ -37,12 +37,19 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     var estadoFeriados by mutableStateOf<String?>(null)
         private set
 
-    fun cargarFeriados(anio: Int = 1) {
+    fun cargarFeriados(anio: Int = 2026) {
         viewModelScope.launch {
             try {
-                estadoFeriados = "Cargando referencia externa..."
-                val item = FeriadoApiClient.service.obtenerFeriados(1)
-                listaFeriados = listOf(item)
+                estadoFeriados = "Cargando feriados..."
+                val hoy = java.time.LocalDate.now().toString() // Formato "YYYY-MM-DD"
+                val feriadosAnio = FeriadoApiClient.service.obtenerFeriados(anio)
+                val proximos = feriadosAnio.filter { it.fecha >= hoy }
+
+                listaFeriados = if (proximos.isNotEmpty()) {
+                    proximos.take(3)
+                } else {
+                    FeriadoApiClient.service.obtenerFeriados(anio + 1).take(3)
+                }
                 estadoFeriados = null
             } catch (e: Exception) {
                 estadoFeriados = "No se pudo cargar API externa: ${e.localizedMessage}"
