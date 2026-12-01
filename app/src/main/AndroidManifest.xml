@@ -2,8 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+<<<<<<< HEAD
     <uses-permission android:name="android.permission.INTERNET" />
 
+=======
+>>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -12,8 +15,12 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+<<<<<<< HEAD
         android:theme="@style/Theme.RubricApp"
         android:usesCleartextTraffic="true">
+=======
+        android:theme="@style/Theme.RubricApp">
+>>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
         <activity
             android:name=".MainActivity"
             android:exported="true"

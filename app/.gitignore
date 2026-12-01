@@ -1,6 +1,10 @@
+<<<<<<< HEAD
 /build
 *.jks
 *.keystore
 local.properties
 .cxx/
 captures/
+=======
+/build
+>>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
