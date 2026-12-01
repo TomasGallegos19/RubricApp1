@@ -33,7 +33,7 @@ interface EvaluacionApiService {
 }
 
 object ApiClient {
-    private const val BASE_URL = "http://192.168.1.123:8081/"
+    private const val BASE_URL = "https://rubricapp-backend.onrender.com/"
 
     val evaluacionService: EvaluacionApiService by lazy {
         Retrofit.Builder()

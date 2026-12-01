@@ -5,12 +5,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-<<<<<<< HEAD
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-=======
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,10 +16,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-<<<<<<< HEAD
-=======
-import androidx.compose.ui.unit.sp
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
 import com.example.rubricapp.data.Evaluacion
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,16 +27,12 @@ fun ListaEvaluacionesScreen(
     val verdeInstitucional = Color(0xFF1B5E20)
     val verdeClaro = Color(0xFFE8F5E9)
 
-<<<<<<< HEAD
     var evaluacionAEditar by remember { mutableStateOf<Evaluacion?>(null) }
     var nombreEdit by remember { mutableStateOf("") }
     var notaEdit by remember { mutableStateOf("") }
     var comentariosEdit by remember { mutableStateOf("") }
     var mensajeErrorEdit by remember { mutableStateOf<String?>(null) }
 
-=======
-    // Cargamos las evaluaciones al iniciar la pantalla
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
     LaunchedEffect(Unit) {
         viewModel.cargarEvaluaciones()
     }
@@ -88,11 +77,7 @@ fun ListaEvaluacionesScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-<<<<<<< HEAD
                     items(listaEvaluaciones, key = { it.id }) { evaluacion ->
-=======
-                    items(listaEvaluaciones) { evaluacion ->
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -113,12 +98,8 @@ fun ListaEvaluacionesScreen(
                                         text = "Estudiante: ${evaluacion.nombreAlumno}",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-<<<<<<< HEAD
                                         color = verdeInstitucional,
                                         modifier = Modifier.weight(1f)
-=======
-                                        color = verdeInstitucional
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
                                     )
 
                                     Surface(
@@ -136,11 +117,7 @@ fun ListaEvaluacionesScreen(
                                 }
 
                                 Spacer(modifier = Modifier.height(8.dp))
-<<<<<<< HEAD
                                 HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
-=======
-                                Divider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
                                 Spacer(modifier = Modifier.height(8.dp))
 
                                 Text(
@@ -157,7 +134,6 @@ fun ListaEvaluacionesScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = Color.DarkGray
                                 )
-<<<<<<< HEAD
 
                                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -191,14 +167,11 @@ fun ListaEvaluacionesScreen(
                                         )
                                     }
                                 }
-=======
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
                             }
                         }
                     }
                 }
             }
-<<<<<<< HEAD
 
             evaluacionAEditar?.let { actual ->
                 AlertDialog(
@@ -255,8 +228,6 @@ fun ListaEvaluacionesScreen(
                     }
                 )
             }
-=======
->>>>>>> c08950cc82cdee04403b269cb10a6d85eedb9380
         }
     }
 }
