@@ -9,7 +9,18 @@ import androidx.navigation.compose.rememberNavController
 fun NavegacionApp(authViewModel: AuthViewModel) {
     val navController = rememberNavController()
 
-    NavHost(navController = navController, startDestination = "login") {
+    NavHost(navController = navController, startDestination = "splash") {
+
+        composable("splash") {
+            SplashScreen(
+                onFinalizar = {
+                    navController.navigate("login") {
+                        popUpTo("splash") { inclusive = true }
+                    }
+                }
+            )
+        }
+
         composable("login") {
             LoginScreen(
                 viewModel = authViewModel,
@@ -28,6 +39,9 @@ fun NavegacionApp(authViewModel: AuthViewModel) {
             RegistroUsuarioScreen(
                 viewModel = authViewModel,
                 onRegistroExitoso = {
+                    navController.popBackStack()
+                },
+                onVolver = {
                     navController.popBackStack()
                 }
             )
@@ -63,6 +77,7 @@ fun NavegacionApp(authViewModel: AuthViewModel) {
                 }
             )
         }
+
         composable(route = "editar_perfil") {
             EditarPerfilScreen(
                 viewModel = authViewModel,

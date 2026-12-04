@@ -1,35 +1,31 @@
 package com.example.rubricapp.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditarPerfilScreen(
     viewModel: AuthViewModel,
     onActualizacionExitosa: () -> Unit,
     onVolver: () -> Unit
 ) {
-    val verdeInstitucional = Color(0xFF1B5E20)
-    val verdeClaro = Color(0xFFE8F5E9)
-    val scrollState = rememberScrollState()
-
-    // Obtenemos el usuario actual del ViewModel de forma segura
     val usuarioActual = viewModel.usuarioActual
 
-    // Definimos las variables de estado usando los datos actuales (o vacíos si es nulo)
     val rol = usuarioActual?.rol ?: "Docente"
     var nombre by remember { mutableStateOf(usuarioActual?.nombre ?: "") }
     var correo by remember { mutableStateOf(usuarioActual?.correo ?: "") }
@@ -39,129 +35,84 @@ fun EditarPerfilScreen(
 
     var mensajeError by remember { mutableStateOf("") }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Actualizar Mis Datos", color = Color.White) },
-                navigationIcon = {
-                    TextButton(onClick = onVolver) {
-                        Text("← Volver", color = Color.White)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = verdeInstitucional)
-            )
-        }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(verdeClaro, Color.White)))
-                .padding(paddingValues)
-                .verticalScroll(scrollState)
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Card(
+    PantallaBase(
+        titulo = "Mis datos",
+        subtitulo = "Perfil de $rol",
+        onVolver = onVolver
+    ) {
+        TarjetaFormulario {
+            Box(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp)
-                ) {
-                    Text(
-                        text = "Perfil de $rol",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = verdeInstitucional
-                    )
+                Avatar(nombre = nombre, tamano = 72.dp)
+            }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+            CampoTexto(
+                valor = nombre,
+                onCambio = { nombre = it },
+                etiqueta = "Nombre completo",
+                icono = Icons.Filled.Person
+            )
 
-                    OutlinedTextField(
-                        value = nombre,
-                        onValueChange = { nombre = it },
-                        label = { Text("Nombre Completo") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
+            CampoTexto(
+                valor = correo,
+                onCambio = { correo = it },
+                etiqueta = "Correo electrónico",
+                icono = Icons.Filled.Email,
+                teclado = KeyboardType.Email
+            )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+            // Campos dinámicos según el rol
+            if (rol == "Docente") {
+                CampoTexto(
+                    valor = tituloAcademico,
+                    onCambio = { tituloAcademico = it },
+                    etiqueta = "Título académico",
+                    icono = Icons.Filled.School
+                )
+            } else {
+                CampoTexto(
+                    valor = profesion,
+                    onCambio = { profesion = it },
+                    etiqueta = "Profesión",
+                    icono = Icons.Filled.Work
+                )
+                CampoTexto(
+                    valor = telefono,
+                    onCambio = { telefono = it },
+                    etiqueta = "Número de teléfono",
+                    icono = Icons.Filled.Phone,
+                    teclado = KeyboardType.Phone
+                )
+            }
 
-                    OutlinedTextField(
-                        value = correo,
-                        onValueChange = { correo = it },
-                        label = { Text("Correo Electrónico") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
+            MensajeError(mensajeError)
 
-                    Spacer(modifier = Modifier.height(12.dp))
+            BotonPrimario(
+                texto = "Guardar cambios",
+                onClick = {
+                    val validoComun = nombre.isNotBlank() && correo.isNotBlank()
+                    val validoRol = if (rol == "Docente") {
+                        tituloAcademico.isNotBlank()
+                    } else {
+                        profesion.isNotBlank() && telefono.isNotBlank()
+                    }
 
-                    // Campos dinámicos según el rol
-                    if (rol == "Docente") {
-                        OutlinedTextField(
-                            value = tituloAcademico,
-                            onValueChange = { tituloAcademico = it },
-                            label = { Text("Título Académico") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                    if (validoComun && validoRol) {
+                        viewModel.actualizarDatosUsuario(
+                            nombre = nombre,
+                            correo = correo,
+                            tituloAcademico = tituloAcademico,
+                            profesion = profesion,
+                            telefono = telefono,
+                            onExito = { onActualizacionExitosa() }
                         )
                     } else {
-                        OutlinedTextField(
-                            value = profesion,
-                            onValueChange = { profesion = it },
-                            label = { Text("Profesión") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = telefono,
-                            onValueChange = { telefono = it },
-                            label = { Text("Número de Teléfono") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                    }
-
-                    if (mensajeError.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(text = mensajeError, color = MaterialTheme.colorScheme.error)
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    Button(
-                        onClick = {
-                            val validoComun = nombre.isNotBlank() && correo.isNotBlank()
-                            val validoRol = if (rol == "Docente") tituloAcademico.isNotBlank() else (profesion.isNotBlank() && telefono.isNotBlank())
-
-                            if (validoComun && validoRol) {
-                                viewModel.actualizarDatosUsuario(
-                                    nombre = nombre,
-                                    correo = correo,
-                                    tituloAcademico = tituloAcademico,
-                                    profesion = profesion,
-                                    telefono = telefono,
-                                    onExito = { onActualizacionExitosa() }
-                                )
-                            } else {
-                                mensajeError = "Por favor, complete todos los campos obligatorios."
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = verdeInstitucional),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text("Guardar Cambios", color = Color.White, fontWeight = FontWeight.Bold)
+                        mensajeError = "Por favor, complete todos los campos obligatorios."
                     }
                 }
-            }
+            )
         }
     }
 }

@@ -1,233 +1,171 @@
 package com.example.rubricapp.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.rubricapp.data.Evaluacion
+import com.example.rubricapp.logic.ValidadorEvaluacion
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListaEvaluacionesScreen(
     viewModel: AuthViewModel,
     onVolver: () -> Unit
 ) {
-    val verdeInstitucional = Color(0xFF1B5E20)
-    val verdeClaro = Color(0xFFE8F5E9)
-
     var evaluacionAEditar by remember { mutableStateOf<Evaluacion?>(null) }
+    var evaluacionAEliminar by remember { mutableStateOf<Evaluacion?>(null) }
     var nombreEdit by remember { mutableStateOf("") }
     var notaEdit by remember { mutableStateOf("") }
     var comentariosEdit by remember { mutableStateOf("") }
     var mensajeErrorEdit by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) {
-        viewModel.cargarEvaluaciones()
-    }
+    val validador = remember { ValidadorEvaluacion() }
 
-    val listaEvaluaciones = viewModel.listaEvaluaciones
+    LaunchedEffect(Unit) { viewModel.cargarEvaluaciones() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Listado de Evaluaciones", color = Color.White) },
-                navigationIcon = {
-                    TextButton(onClick = onVolver) {
-                        Text("← Volver", color = Color.White)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = verdeInstitucional)
+    val lista = viewModel.listaEvaluaciones
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        EncabezadoInstitucional(
+            titulo = "Evaluaciones",
+            subtitulo = if (lista.size == 1) "1 evaluación registrada"
+            else "${lista.size} evaluaciones registradas",
+            onVolver = onVolver
+        )
+
+        if (lista.isEmpty()) {
+            EstadoVacio(
+                mensaje = "Aún no hay evaluaciones",
+                detalle = "Las que registres aparecerán aquí."
             )
-        }
-    ) { paddingValues ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(verdeClaro, Color.White)))
-                .padding(paddingValues)
-        ) {
-            if (listaEvaluaciones.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No hay evaluaciones registradas aún.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.DarkGray,
-                        fontWeight = FontWeight.Medium
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    val notas = lista.map { it.calificacion }
+                    ResumenEvaluaciones(
+                        total = lista.size,
+                        promedio = validador.calcularPromedio(notas),
+                        aprobados = notas.count { validador.estaAprobado(it) }
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(listaEvaluaciones, key = { it.id }) { evaluacion ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Estudiante: ${evaluacion.nombreAlumno}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = verdeInstitucional,
-                                        modifier = Modifier.weight(1f)
-                                    )
-
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = verdeClaro
-                                    ) {
-                                        Text(
-                                            text = "Nota: ${evaluacion.calificacion}",
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = verdeInstitucional
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-                                HorizontalDivider(color = Color.LightGray.copy(alpha = 0.5f), thickness = 1.dp)
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = "Aspectos a mejorar / Comentarios:",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color.Gray
-                                )
-
-                                Spacer(modifier = Modifier.height(4.dp))
-
-                                Text(
-                                    text = if (evaluacion.comentarios.isNotBlank()) evaluacion.comentarios else "Sin comentarios adicionales.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = Color.DarkGray
-                                )
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End
-                                ) {
-                                    IconButton(
-                                        onClick = {
-                                            evaluacionAEditar = evaluacion
-                                            nombreEdit = evaluacion.nombreAlumno
-                                            notaEdit = evaluacion.calificacion.toString()
-                                            comentariosEdit = evaluacion.comentarios
-                                            mensajeErrorEdit = null
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Edit,
-                                            contentDescription = "Editar evaluación",
-                                            tint = verdeInstitucional
-                                        )
-                                    }
-
-                                    IconButton(
-                                        onClick = { viewModel.eliminarEvaluacion(evaluacion) }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Delete,
-                                            contentDescription = "Eliminar evaluación",
-                                            tint = Color(0xFFB71C1C)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                items(lista, key = { it.id }) { evaluacion ->
+                    TarjetaEvaluacion(
+                        evaluacion = evaluacion,
+                        onEditar = {
+                            evaluacionAEditar = evaluacion
+                            nombreEdit = evaluacion.nombreAlumno
+                            notaEdit = evaluacion.calificacion.toString()
+                            comentariosEdit = evaluacion.comentarios
+                            mensajeErrorEdit = null
+                        },
+                        onEliminar = { evaluacionAEliminar = evaluacion }
+                    )
                 }
             }
-
-            evaluacionAEditar?.let { actual ->
-                AlertDialog(
-                    onDismissRequest = { evaluacionAEditar = null },
-                    title = { Text("Editar Evaluación") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = nombreEdit,
-                                onValueChange = { nombreEdit = it },
-                                label = { Text("Nombre del Alumno") },
-                                singleLine = true
-                            )
-                            OutlinedTextField(
-                                value = notaEdit,
-                                onValueChange = { notaEdit = it },
-                                label = { Text("Calificación (1.0 - 7.0)") },
-                                singleLine = true
-                            )
-                            OutlinedTextField(
-                                value = comentariosEdit,
-                                onValueChange = { comentariosEdit = it },
-                                label = { Text("Comentarios") }
-                            )
-                            mensajeErrorEdit?.let { errorMsg ->
-                                Text(
-                                    text = errorMsg,
-                                    color = Color(0xFFB71C1C),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                viewModel.editarEvaluacion(
-                                    evaluacion = actual,
-                                    nombreAlumno = nombreEdit,
-                                    calificacionStr = notaEdit,
-                                    comentarios = comentariosEdit,
-                                    onExito = { evaluacionAEditar = null },
-                                    onError = { mensajeErrorEdit = it }
-                                )
-                            }
-                        ) {
-                            Text("Guardar", color = verdeInstitucional, fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { evaluacionAEditar = null }) {
-                            Text("Cancelar")
-                        }
-                    }
-                )
-            }
         }
+    }
+
+    evaluacionAEditar?.let { actual ->
+        AlertDialog(
+            onDismissRequest = { evaluacionAEditar = null },
+            title = { Text("Editar evaluación") },
+            text = {
+                Column(verticalArrangement = spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = nombreEdit,
+                        onValueChange = { nombreEdit = it },
+                        label = { Text("Nombre del alumno") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = notaEdit,
+                        onValueChange = { notaEdit = it },
+                        label = { Text("Calificación (1,0 - 7,0)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                    )
+                    OutlinedTextField(
+                        value = comentariosEdit,
+                        onValueChange = { comentariosEdit = it },
+                        label = { Text("Comentarios") },
+                        minLines = 2
+                    )
+                    mensajeErrorEdit?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.editarEvaluacion(
+                        evaluacion = actual,
+                        nombreAlumno = nombreEdit,
+                        calificacionStr = notaEdit,
+                        comentarios = comentariosEdit,
+                        onExito = { evaluacionAEditar = null },
+                        onError = { mensajeErrorEdit = it }
+                    )
+                }) {
+                    Text("Guardar", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { evaluacionAEditar = null }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    evaluacionAEliminar?.let { actual ->
+        AlertDialog(
+            onDismissRequest = { evaluacionAEliminar = null },
+            title = { Text("Eliminar evaluación") },
+            text = { Text("¿Eliminar la evaluación de ${actual.nombreAlumno}? Esta acción no se puede deshacer.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.eliminarEvaluacion(actual)
+                    evaluacionAEliminar = null
+                }) {
+                    Text("Eliminar", color = NotaReprobada, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { evaluacionAEliminar = null }) { Text("Cancelar") }
+            }
+        )
     }
 }
