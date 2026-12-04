@@ -1,3 +1,6 @@
+## APK
+https://drive.google.com/drive/folders/1U5Eh-92fdy3DWrA2mjG76jKqDUMmjJwl?usp=sharing
+
 # RubricApp
 
 Aplicación móvil para Android hecha en Kotlin para gestionar y registrar evaluaciones de alumnos de forma rápida. La hicimos como proyecto universitario para practicar desarrollo móvil con Jetpack Compose, persistencia local y conexión a un backend real en la nube.
