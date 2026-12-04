@@ -10,9 +10,9 @@ data class Usuario(
     val correo: String,
     val contrasena: String,
     val rol: String,
-    val tituloAcademico: String? = null, // Nuevo
-    val profesion: String? = null,       // Nuevo
-    val telefono: String? = null         // Nuevo
+    val tituloAcademico: String? = null,
+    val profesion: String? = null,
+    val telefono: String? = null
 )
 
 @Entity(tableName = "alumnos")
@@ -28,5 +28,7 @@ data class Evaluacion(
     val id: Int = 0,
     val nombreAlumno: String,
     val calificacion: Double,
-    val comentarios: String
+    val comentarios: String,
+    val archivoNombre: String? = null,
+    val archivoRuta: String? = null
 )

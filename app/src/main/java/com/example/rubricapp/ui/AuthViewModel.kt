@@ -1,6 +1,9 @@
 package com.example.rubricapp.ui
 
 import android.app.Application
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.getValue
@@ -15,7 +18,10 @@ import com.example.rubricapp.data.FeriadoApiClient
 import com.example.rubricapp.data.FeriadoDto
 import com.example.rubricapp.data.Usuario
 import com.example.rubricapp.logic.ValidadorEvaluacion
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -134,10 +140,34 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private suspend fun copiarAdjuntoAInterno(context: Context, uri: Uri): Pair<String, String> =
+        withContext(Dispatchers.IO) {
+            var nombreOriginal = "adjunto_${System.currentTimeMillis()}"
+            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && idx >= 0) {
+                    nombreOriginal = cursor.getString(idx)
+                }
+            }
+
+            val carpeta = File(context.filesDir, "evaluaciones_adjuntos").apply {
+                if (!exists()) mkdirs()
+            }
+            val destino = File(carpeta, "${System.currentTimeMillis()}_$nombreOriginal")
+
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                destino.outputStream().use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("No se pudo leer el archivo seleccionado.")
+
+            nombreOriginal to destino.absolutePath
+        }
+
     fun guardarEvaluacion(
         nombreAlumno: String,
         calificacionStr: String,
         comentarios: String,
+        context: Context? = null,
+        archivoUri: Uri? = null,
         onExito: () -> Unit,
         onError: (String) -> Unit
     ) {
@@ -151,6 +181,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             try {
+                val adjunto = if (context != null && archivoUri != null) {
+                    copiarAdjuntoAInterno(context, archivoUri)
+                } else null
+
                 val nuevoAlumno = Alumno(nombre = nombreAlumno)
                 db.evaluacionDao().registrarAlumno(nuevoAlumno)
 
@@ -162,7 +196,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
 
-                db.evaluacionDao().registrarEvaluacion(creadaRemota)
+                val evaluacionConAdjunto = creadaRemota.copy(
+                    archivoNombre = adjunto?.first,
+                    archivoRuta = adjunto?.second
+                )
+
+                db.evaluacionDao().registrarEvaluacion(evaluacionConAdjunto)
                 cargarEvaluaciones()
                 onExito()
             } catch (e: Exception) {
@@ -198,7 +237,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 )
 
-                db.evaluacionDao().registrarEvaluacion(actualizadaRemota)
+                val actualizadaConAdjunto = actualizadaRemota.copy(
+                    archivoNombre = evaluacion.archivoNombre,
+                    archivoRuta = evaluacion.archivoRuta
+                )
+
+                db.evaluacionDao().registrarEvaluacion(actualizadaConAdjunto)
                 cargarEvaluaciones()
                 onExito()
             } catch (e: Exception) {
@@ -210,7 +254,15 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun cargarEvaluaciones() {
         viewModelScope.launch {
             try {
-                listaEvaluaciones = ApiClient.evaluacionService.obtenerEvaluaciones()
+                val remotas = ApiClient.evaluacionService.obtenerEvaluaciones()
+                val localesPorId = dao.obtenerTodasEvaluaciones().associateBy { it.id }
+                listaEvaluaciones = remotas.map { rem ->
+                    val local = localesPorId[rem.id]
+                    rem.copy(
+                        archivoNombre = rem.archivoNombre ?: local?.archivoNombre,
+                        archivoRuta = rem.archivoRuta ?: local?.archivoRuta
+                    )
+                }
             } catch (e: Exception) {
                 listaEvaluaciones = dao.obtenerTodasEvaluaciones()
             }
@@ -222,6 +274,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 if (evaluacion.id > 0) {
                     ApiClient.evaluacionService.eliminarEvaluacion(evaluacion.id)
+                }
+                evaluacion.archivoRuta?.let { ruta ->
+                    withContext(Dispatchers.IO) { File(ruta).delete() }
                 }
                 dao.eliminarEvaluacion(evaluacion)
                 cargarEvaluaciones()

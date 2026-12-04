@@ -1,16 +1,20 @@
 package com.example.rubricapp.ui
 
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -25,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -32,8 +37,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import com.example.rubricapp.data.Evaluacion
 import com.example.rubricapp.data.FeriadoDto
+import java.io.File
+import java.net.URLConnection
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -48,6 +56,7 @@ private fun formatearFecha(iso: String): String = try {
 } catch (e: Exception) {
     iso
 }
+
 @Composable
 fun EncabezadoInstitucional(
     titulo: String,
@@ -440,6 +449,8 @@ fun TarjetaEvaluacion(
     onEliminar: () -> Unit
 ) {
     val aprobado = evaluacion.calificacion >= NOTA_APROBACION
+    val context = LocalContext.current
+
     Card(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -477,6 +488,50 @@ fun TarjetaEvaluacion(
                     }
                     InsigniaNota(evaluacion.calificacion)
                 }
+
+                if (!evaluacion.archivoNombre.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = VerdeClaro,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                val ruta = evaluacion.archivoRuta
+                                if (!ruta.isNullOrBlank()) {
+                                    abrirAdjunto(context, ruta)
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Archivo no disponible en este dispositivo",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AttachFile,
+                                contentDescription = null,
+                                tint = VerdeInstitucional,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = evaluacion.archivoNombre,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VerdeInstitucional,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End
@@ -498,6 +553,29 @@ fun TarjetaEvaluacion(
                 }
             }
         }
+    }
+}
+
+private fun abrirAdjunto(context: Context, ruta: String) {
+    val archivo = File(ruta)
+    if (!archivo.exists()) {
+        Toast.makeText(context, "El archivo ya no existe en el dispositivo", Toast.LENGTH_SHORT).show()
+        return
+    }
+    try {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            archivo
+        )
+        val mime = URLConnection.guessContentTypeFromName(archivo.name) ?: "*/*"
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(intent)
+    } catch (e: Exception) {
+        Toast.makeText(context, "No hay una app para abrir este archivo", Toast.LENGTH_SHORT).show()
     }
 }
 
