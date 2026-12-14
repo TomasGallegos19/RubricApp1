@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -50,6 +51,10 @@ private const val NOTA_APROBACION = 4.0
 
 private fun formatearNota(nota: Double): String =
     String.format(Locale.forLanguageTag("es-CL"), "%.1f", nota)
+
+private fun formatearPuntajeCorto(valor: Double): String =
+    if (valor % 1.0 == 0.0) valor.toInt().toString()
+    else String.format(Locale.forLanguageTag("es-CL"), "%.1f", valor)
 
 private fun formatearFecha(iso: String): String = try {
     LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es-CL")))
@@ -446,14 +451,20 @@ fun Avatar(nombre: String, tamano: Dp = 44.dp) {
 fun TarjetaEvaluacion(
     evaluacion: Evaluacion,
     onEditar: () -> Unit,
-    onEliminar: () -> Unit
+    onEliminar: () -> Unit,
+    onVerDetalles: (() -> Unit)? = null
 ) {
     val aprobado = evaluacion.calificacion >= NOTA_APROBACION
     val context = LocalContext.current
 
     Card(
+        onClick = { onVerDetalles?.invoke() },
+        enabled = onVerDetalles != null,
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(
+            containerColor = Color.White,
+            disabledContainerColor = Color.White
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -477,6 +488,21 @@ fun TarjetaEvaluacion(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (evaluacion.puntajeObtenido != null && evaluacion.puntajeTotal != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = VerdeClaro,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = "Puntaje: ${formatearPuntajeCorto(evaluacion.puntajeObtenido)} / ${formatearPuntajeCorto(evaluacion.puntajeTotal)} pts",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = VerdeInstitucional,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = if (evaluacion.comentarios.isNotBlank())
                                 evaluacion.comentarios else "Sin comentarios",
@@ -534,8 +560,26 @@ fun TarjetaEvaluacion(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.End
                 ) {
+                    if (onVerDetalles != null) {
+                        TextButton(onClick = onVerDetalles) {
+                            Icon(
+                                Icons.Filled.Visibility,
+                                contentDescription = null,
+                                tint = VerdeInstitucional,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Ver detalles",
+                                color = VerdeInstitucional,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                    }
                     IconButton(onClick = onEditar) {
                         Icon(
                             Icons.Filled.Edit,

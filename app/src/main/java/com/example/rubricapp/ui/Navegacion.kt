@@ -53,6 +53,9 @@ fun NavegacionApp(authViewModel: AuthViewModel) {
                 onNavegarEvaluaciones = {
                     navController.navigate("gestion")
                 },
+                onNavegarCrearRubrica = {
+                    navController.navigate("crear_rubrica")
+                },
                 onNavegarEditarPerfil = {
                     navController.navigate("editar_perfil")
                 },
@@ -94,6 +97,21 @@ fun NavegacionApp(authViewModel: AuthViewModel) {
             EvaluacionScreen(
                 viewModel = authViewModel,
                 onGuardadoExitoso = {
+                    navController.popBackStack()
+                },
+                onVolver = {
+                    navController.popBackStack()
+                },
+                onIrACrearRubrica = {
+                    navController.navigate(route = "crear_rubrica")
+                }
+            )
+        }
+
+        composable(route = "crear_rubrica") {
+            CrearRubricaScreen(
+                viewModel = authViewModel,
+                onRubricaCreada = {
                     navController.popBackStack()
                 },
                 onVolver = {

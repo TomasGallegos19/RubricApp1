@@ -3,8 +3,9 @@ package com.example.rubricapp.ui
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.AddTask
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
@@ -14,6 +15,7 @@ import androidx.compose.ui.unit.dp
 fun PanelDocenteScreen(
     viewModel: AuthViewModel,
     onNavegarEvaluaciones: () -> Unit,
+    onNavegarCrearRubrica: () -> Unit = {},
     onNavegarEditarPerfil: () -> Unit,
     onCerrarSesion: () -> Unit
 ) {
@@ -40,6 +42,13 @@ fun PanelDocenteScreen(
             descripcion = "Registrar y consultar calificaciones",
             icono = Icons.AutoMirrored.Filled.List,
             onClick = onNavegarEvaluaciones
+        )
+
+        OpcionMenu(
+            titulo = "Crear rúbrica",
+            descripcion = "Definir niveles de puntaje y criterios",
+            icono = Icons.Filled.AddTask,
+            onClick = onNavegarCrearRubrica
         )
 
         OpcionMenu(

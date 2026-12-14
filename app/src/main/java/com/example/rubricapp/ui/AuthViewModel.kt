@@ -4,18 +4,22 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.rubricapp.data.Alumno
 import com.example.rubricapp.data.ApiClient
 import com.example.rubricapp.data.AppDatabase
-import com.example.rubricapp.data.Alumno
+import com.example.rubricapp.data.CriterioRubrica
 import com.example.rubricapp.data.Evaluacion
 import com.example.rubricapp.data.EvaluacionRequest
 import com.example.rubricapp.data.FeriadoApiClient
 import com.example.rubricapp.data.FeriadoDto
+import com.example.rubricapp.data.NivelRubrica
+import com.example.rubricapp.data.Rubrica
+import com.example.rubricapp.data.RubricaCompleta
 import com.example.rubricapp.data.Usuario
 import com.example.rubricapp.logic.ValidadorEvaluacion
 import kotlinx.coroutines.Dispatchers
@@ -32,22 +36,30 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     var listaEvaluaciones by mutableStateOf<List<Evaluacion>>(emptyList())
         private set
 
-    // Variable para almacenar el usuario que ha iniciado sesión
+    var listaRubricas by mutableStateOf<List<RubricaCompleta>>(emptyList())
+        private set
+
     var usuarioActual by mutableStateOf<Usuario?>(null)
         private set
 
-    // Estado para la API externa de feriados
     var listaFeriados by mutableStateOf<List<FeriadoDto>>(emptyList())
         private set
 
     var estadoFeriados by mutableStateOf<String?>(null)
         private set
 
+    var modoOfflineActivo by mutableStateOf(false)
+        private set
+
+    init {
+        cargarRubricas()
+    }
+
     fun cargarFeriados(anio: Int = 2026) {
         viewModelScope.launch {
+            val hoy = java.time.LocalDate.now().toString()
             try {
                 estadoFeriados = "Cargando feriados..."
-                val hoy = java.time.LocalDate.now().toString() // Formato "YYYY-MM-DD"
                 val feriadosAnio = FeriadoApiClient.service.obtenerFeriados(anio)
                 val proximos = feriadosAnio.filter { it.fecha >= hoy }
 
@@ -58,7 +70,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 estadoFeriados = null
             } catch (e: Exception) {
-                estadoFeriados = "No se pudo cargar API externa: ${e.localizedMessage}"
+                // Si no hay conexión, usamos el respaldo local de Chile 2026 sin mostrar error
+                val proximosLocales = FeriadoApiClient.feriadosOfflineChile2026.filter { it.fecha >= hoy }
+                listaFeriados = proximosLocales.take(3)
+                estadoFeriados = null
             }
         }
     }
@@ -76,6 +91,12 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             try {
+                val existente = dao.buscarUsuarioPorCorreo(correo)
+                if (existente != null) {
+                    onError("Este correo ya está registrado localmente.")
+                    return@launch
+                }
+
                 val nuevoUsuario = Usuario(
                     nombre = nombre,
                     correo = correo,
@@ -113,7 +134,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         if (usuarioActualizado != null) {
             viewModelScope.launch {
                 try {
-                    db.evaluacionDao().actualizarUsuario(usuarioActualizado)
+                    dao.actualizarUsuario(usuarioActualizado)
                     usuarioActual = usuarioActualizado
                     onExito()
                 } catch (e: Exception) {
@@ -133,11 +154,87 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             val usuario = dao.login(correo, contrasena)
             if (usuario != null) {
                 usuarioActual = usuario
+                cargarRubricas()
+                cargarEvaluaciones()
                 onExito()
             } else {
                 onError()
             }
         }
+    }
+
+    fun cargarRubricas() {
+        viewModelScope.launch {
+            listaRubricas = dao.obtenerTodasRubricasCompletas()
+        }
+    }
+
+    fun crearRubrica(
+        titulo: String,
+        descripcion: String,
+        exigenciaPorcentaje: Int = 60,
+        nombresCriterios: List<String>,
+        niveles: List<Pair<String, Double>>,
+        onExito: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val criteriosLimpios = nombresCriterios.map { it.trim() }.filter { it.isNotEmpty() }
+        val nivelesLimpios = niveles.filter { it.first.trim().isNotEmpty() }
+
+        if (!validador.esRubricaValida(titulo, criteriosLimpios.size, nivelesLimpios.size)) {
+            onError("Ingresa un título, al menos 1 criterio y al menos 2 niveles de puntaje.")
+            return
+        }
+
+        val puntajeMaximoNivel = nivelesLimpios.maxOfOrNull { it.second } ?: 5.0
+
+        viewModelScope.launch {
+            try {
+                val nuevaRubrica = Rubrica(
+                    titulo = titulo.trim(),
+                    descripcion = descripcion.trim(),
+                    exigencia = (exigenciaPorcentaje.coerceIn(10, 90)) / 100.0,
+                    docenteId = usuarioActual?.id
+                )
+
+                val listaCriterios = criteriosLimpios.map { nombreCrit ->
+                    CriterioRubrica(
+                        rubricaId = 0, // El DAO asignará el ID real en la transacción
+                        nombre = nombreCrit,
+                        puntajeMaximo = puntajeMaximoNivel
+                    )
+                }
+
+                val listaNiveles = nivelesLimpios.map { (etiqueta, pts) ->
+                    NivelRubrica(
+                        rubricaId = 0,
+                        etiqueta = etiqueta.trim(),
+                        puntos = pts
+                    )
+                }
+
+                dao.guardarRubricaCompleta(nuevaRubrica, listaCriterios, listaNiveles)
+                cargarRubricas()
+                onExito()
+            } catch (e: Exception) {
+                onError("No se pudo guardar la rúbrica: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun eliminarRubrica(rubrica: Rubrica) {
+        viewModelScope.launch {
+            dao.eliminarRubrica(rubrica)
+            cargarRubricas()
+        }
+    }
+
+    fun calcularNotaPreviewRubrica(
+        puntajeObtenido: Double,
+        puntajeTotal: Double,
+        exigencia: Double = 0.60
+    ): Double {
+        return validador.calcularNotaDesdePuntaje(puntajeObtenido, puntajeTotal, exigencia)
     }
 
     private suspend fun copiarAdjuntoAInterno(context: Context, uri: Uri): Pair<String, String> =
@@ -166,6 +263,9 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         nombreAlumno: String,
         calificacionStr: String,
         comentarios: String,
+        rubricaId: Int? = null,
+        puntajeObtenido: Double? = null,
+        puntajeTotal: Double? = null,
         context: Context? = null,
         archivoUri: Uri? = null,
         onExito: () -> Unit,
@@ -177,7 +277,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val notaFinal = calificacion ?: 0.0
+        val notaFinal = calificacion ?: 1.0
 
         viewModelScope.launch {
             try {
@@ -185,27 +285,40 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     copiarAdjuntoAInterno(context, archivoUri)
                 } else null
 
-                val nuevoAlumno = Alumno(nombre = nombreAlumno)
-                db.evaluacionDao().registrarAlumno(nuevoAlumno)
+                dao.registrarAlumno(Alumno(nombre = nombreAlumno.trim()))
 
-                val creadaRemota = ApiClient.evaluacionService.crearEvaluacion(
-                    EvaluacionRequest(
-                        nombreAlumno = nombreAlumno,
-                        calificacion = notaFinal,
-                        comentarios = comentarios
-                    )
-                )
-
-                val evaluacionConAdjunto = creadaRemota.copy(
+                val evaluacionLocal = Evaluacion(
+                    nombreAlumno = nombreAlumno.trim(),
+                    calificacion = notaFinal,
+                    comentarios = comentarios.trim(),
                     archivoNombre = adjunto?.first,
-                    archivoRuta = adjunto?.second
+                    archivoRuta = adjunto?.second,
+                    rubricaId = rubricaId,
+                    puntajeObtenido = puntajeObtenido,
+                    puntajeTotal = puntajeTotal,
+                    sincronizado = false
                 )
 
-                db.evaluacionDao().registrarEvaluacion(evaluacionConAdjunto)
+                val idLocal = dao.registrarEvaluacion(evaluacionLocal).toInt()
+
+                try {
+                    ApiClient.evaluacionService.crearEvaluacion(
+                        EvaluacionRequest(
+                            nombreAlumno = nombreAlumno.trim(),
+                            calificacion = notaFinal,
+                            comentarios = comentarios.trim()
+                        )
+                    )
+                    dao.marcarComoSincronizada(idLocal)
+                    modoOfflineActivo = false
+                } catch (_: Exception) {
+                    modoOfflineActivo = true
+                }
+
                 cargarEvaluaciones()
                 onExito()
             } catch (e: Exception) {
-                onError("Error al guardar: ${e.localizedMessage}")
+                onError("Error al guardar localmente: ${e.localizedMessage}")
             }
         }
     }
@@ -224,25 +337,33 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
-        val notaFinal = calificacion ?: 0.0
+        val notaFinal = calificacion ?: 1.0
 
         viewModelScope.launch {
             try {
-                val actualizadaRemota = ApiClient.evaluacionService.actualizarEvaluacion(
-                    id = evaluacion.id,
-                    evaluacion = EvaluacionRequest(
-                        nombreAlumno = nombreAlumno,
-                        calificacion = notaFinal,
-                        comentarios = comentarios
+                val actualizadaLocal = evaluacion.copy(
+                    nombreAlumno = nombreAlumno.trim(),
+                    calificacion = notaFinal,
+                    comentarios = comentarios.trim(),
+                    sincronizado = false
+                )
+                dao.registrarEvaluacion(actualizadaLocal)
+
+                try {
+                    ApiClient.evaluacionService.actualizarEvaluacion(
+                        id = evaluacion.id,
+                        evaluacion = EvaluacionRequest(
+                            nombreAlumno = nombreAlumno.trim(),
+                            calificacion = notaFinal,
+                            comentarios = comentarios.trim()
+                        )
                     )
-                )
+                    dao.marcarComoSincronizada(evaluacion.id)
+                    modoOfflineActivo = false
+                } catch (_: Exception) {
+                    modoOfflineActivo = true
+                }
 
-                val actualizadaConAdjunto = actualizadaRemota.copy(
-                    archivoNombre = evaluacion.archivoNombre,
-                    archivoRuta = evaluacion.archivoRuta
-                )
-
-                db.evaluacionDao().registrarEvaluacion(actualizadaConAdjunto)
                 cargarEvaluaciones()
                 onExito()
             } catch (e: Exception) {
@@ -253,17 +374,42 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cargarEvaluaciones() {
         viewModelScope.launch {
+            val locales = dao.obtenerTodasEvaluaciones()
+            listaEvaluaciones = locales
+
             try {
-                val remotas = ApiClient.evaluacionService.obtenerEvaluaciones()
-                val localesPorId = dao.obtenerTodasEvaluaciones().associateBy { it.id }
-                listaEvaluaciones = remotas.map { rem ->
-                    val local = localesPorId[rem.id]
-                    rem.copy(
-                        archivoNombre = rem.archivoNombre ?: local?.archivoNombre,
-                        archivoRuta = rem.archivoRuta ?: local?.archivoRuta
+                val pendientes = dao.obtenerEvaluacionesPendientesSync()
+                for (pendiente in pendientes) {
+                    ApiClient.evaluacionService.crearEvaluacion(
+                        EvaluacionRequest(
+                            nombreAlumno = pendiente.nombreAlumno,
+                            calificacion = pendiente.calificacion,
+                            comentarios = pendiente.comentarios
+                        )
                     )
+                    dao.marcarComoSincronizada(pendiente.id)
                 }
-            } catch (e: Exception) {
+
+                val remotas = ApiClient.evaluacionService.obtenerEvaluaciones()
+                if (remotas.isNotEmpty()) {
+                    val localesPorId = dao.obtenerTodasEvaluaciones().associateBy { it.id }
+                    val combinadas = remotas.map { rem ->
+                        val local = localesPorId[rem.id]
+                        rem.aEntidadLocal().copy(
+                            archivoNombre = local?.archivoNombre,
+                            archivoRuta = local?.archivoRuta,
+                            rubricaId = local?.rubricaId,
+                            puntajeObtenido = local?.puntajeObtenido,
+                            puntajeTotal = local?.puntajeTotal
+                        )
+                    }
+                    val idsRemotos = combinadas.map { it.id }.toSet()
+                    val soloLocales = locales.filter { it.id !in idsRemotos }
+                    listaEvaluaciones = soloLocales + combinadas
+                }
+                modoOfflineActivo = false
+            } catch (_: Exception) {
+                modoOfflineActivo = true
                 listaEvaluaciones = dao.obtenerTodasEvaluaciones()
             }
         }
@@ -272,13 +418,20 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun eliminarEvaluacion(evaluacion: Evaluacion) {
         viewModelScope.launch {
             try {
-                if (evaluacion.id > 0) {
-                    ApiClient.evaluacionService.eliminarEvaluacion(evaluacion.id)
-                }
                 evaluacion.archivoRuta?.let { ruta ->
                     withContext(Dispatchers.IO) { File(ruta).delete() }
                 }
                 dao.eliminarEvaluacion(evaluacion)
+
+                try {
+                    if (evaluacion.id > 0) {
+                        ApiClient.evaluacionService.eliminarEvaluacion(evaluacion.id)
+                    }
+                    modoOfflineActivo = false
+                } catch (_: Exception) {
+                    modoOfflineActivo = true
+                }
+
                 cargarEvaluaciones()
             } catch (e: Exception) {
                 e.printStackTrace()

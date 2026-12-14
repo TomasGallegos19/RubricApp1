@@ -2,17 +2,25 @@ package com.example.rubricapp.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.layout.Arrangement.spacedBy
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -21,18 +29,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.rubricapp.data.Evaluacion
 import com.example.rubricapp.logic.ValidadorEvaluacion
+import java.util.Locale
 
 @Composable
 fun ListaEvaluacionesScreen(
     viewModel: AuthViewModel,
     onVolver: () -> Unit
 ) {
+    var evaluacionDetalle by remember { mutableStateOf<Evaluacion?>(null) }
     var evaluacionAEditar by remember { mutableStateOf<Evaluacion?>(null) }
     var evaluacionAEliminar by remember { mutableStateOf<Evaluacion?>(null) }
     var nombreEdit by remember { mutableStateOf("") }
@@ -82,6 +93,7 @@ fun ListaEvaluacionesScreen(
                 items(lista, key = { it.id }) { evaluacion ->
                     TarjetaEvaluacion(
                         evaluacion = evaluacion,
+                        onVerDetalles = { evaluacionDetalle = evaluacion },
                         onEditar = {
                             evaluacionAEditar = evaluacion
                             nombreEdit = evaluacion.nombreAlumno
@@ -94,6 +106,102 @@ fun ListaEvaluacionesScreen(
                 }
             }
         }
+    }
+
+    evaluacionDetalle?.let { actual ->
+        AlertDialog(
+            onDismissRequest = { evaluacionDetalle = null },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = actual.nombreAlumno,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    InsigniaNota(actual.calificacion)
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (actual.sincronizado) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        }
+                    ) {
+                        Text(
+                            text = if (actual.sincronizado) "Sincronizado en la nube" else "Guardado localmente (Offline)",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    if (actual.puntajeObtenido != null && actual.puntajeTotal != null) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Resultado según rúbrica",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "${formatearPts(actual.puntajeObtenido)} / ${formatearPts(actual.puntajeTotal)} puntos obtenidos",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    Text(
+                        text = "Detalle y puntos marcados",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = actual.comentarios.ifBlank { "Sin comentarios ni desglose registrado." },
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    if (!actual.archivoNombre.isNullOrBlank()) {
+                        HorizontalDivider()
+                        Text(
+                            text = "Archivo adjunto: ${actual.archivoNombre}",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { evaluacionDetalle = null }) {
+                    Text("Cerrar", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     evaluacionAEditar?.let { actual ->
@@ -118,8 +226,8 @@ fun ListaEvaluacionesScreen(
                     OutlinedTextField(
                         value = comentariosEdit,
                         onValueChange = { comentariosEdit = it },
-                        label = { Text("Comentarios") },
-                        minLines = 2
+                        label = { Text("Detalle / Comentarios") },
+                        minLines = 3
                     )
                     mensajeErrorEdit?.let {
                         Text(
@@ -168,4 +276,8 @@ fun ListaEvaluacionesScreen(
             }
         )
     }
+}
+
+private fun formatearPts(valor: Double): String {
+    return if (valor % 1.0 == 0.0) valor.toInt().toString() else String.format(Locale.US, "%.1f", valor)
 }
