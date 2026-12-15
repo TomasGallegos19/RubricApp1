@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.rubricapp.data.Evaluacion
 import com.example.rubricapp.logic.ValidadorEvaluacion
 import java.util.Locale
@@ -52,10 +56,24 @@ fun ListaEvaluacionesScreen(
     var mensajeErrorEdit by remember { mutableStateOf<String?>(null) }
 
     val validador = remember { ValidadorEvaluacion() }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(Unit) { viewModel.cargarEvaluaciones() }
 
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.cargarEvaluaciones()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     val lista = viewModel.listaEvaluaciones
+    val pendientesCount = lista.count { !it.sincronizado }
 
     Column(
         modifier = Modifier
@@ -68,6 +86,27 @@ fun ListaEvaluacionesScreen(
             else "${lista.size} evaluaciones registradas",
             onVolver = onVolver
         )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (pendientesCount == 0) {
+                    "Todo sincronizado"
+                } else {
+                    "$pendientesCount pendiente(s) por subir"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            TextButton(onClick = { viewModel.cargarEvaluaciones() }) {
+                Text("Sincronizar", fontWeight = FontWeight.SemiBold)
+            }
+        }
 
         if (lista.isEmpty()) {
             EstadoVacio(

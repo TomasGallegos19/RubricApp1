@@ -81,6 +81,7 @@ fun EvaluacionScreen(
     var calificacionManual by remember { mutableStateOf("") }
     var aspectosAMejorar by remember { mutableStateOf("") }
     var mensajeError by remember { mutableStateOf("") }
+    var guardando by remember { mutableStateOf(false) }
 
     val rubricasDisponibles = viewModel.listaRubricas
     var menuRubricasExpandido by remember { mutableStateOf(false) }
@@ -434,8 +435,10 @@ fun EvaluacionScreen(
             MensajeError(mensajeError)
 
             BotonPrimario(
-                texto = "Guardar y volver",
+                texto = if (guardando) "Guardando..." else "Guardar y volver",
                 onClick = {
+                    if (guardando) return@BotonPrimario
+
                     if (nombreAlumno.isBlank()) {
                         mensajeError = "Ingrese el nombre del alumno."
                         return@BotonPrimario
@@ -452,6 +455,7 @@ fun EvaluacionScreen(
                             return@BotonPrimario
                         }
 
+                        guardando = true
                         val notaFinal = notaCalculadaRubrica ?: 1.0
                         val resumenRubrica = buildString {
                             append("Rúbrica: ${rubrica.rubrica.titulo}\n")
@@ -477,13 +481,18 @@ fun EvaluacionScreen(
                             context = context,
                             archivoUri = archivoUri,
                             onExito = { onGuardadoExitoso() },
-                            onError = { mensajeError = it }
+                            onError = {
+                                guardando = false
+                                mensajeError = it
+                            }
                         )
                     } else {
                         if (calificacionManual.isBlank()) {
                             mensajeError = "Complete la calificación."
                             return@BotonPrimario
                         }
+
+                        guardando = true
                         viewModel.guardarEvaluacion(
                             nombreAlumno = nombreAlumno,
                             calificacionStr = calificacionManual,
@@ -491,7 +500,10 @@ fun EvaluacionScreen(
                             context = context,
                             archivoUri = archivoUri,
                             onExito = { onGuardadoExitoso() },
-                            onError = { mensajeError = it }
+                            onError = {
+                                guardando = false
+                                mensajeError = it
+                            }
                         )
                     }
                 }

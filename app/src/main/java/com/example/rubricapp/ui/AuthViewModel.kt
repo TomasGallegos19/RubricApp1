@@ -70,7 +70,6 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 estadoFeriados = null
             } catch (e: Exception) {
-                // Si no hay conexión, usamos el respaldo local de Chile 2026 sin mostrar error
                 val proximosLocales = FeriadoApiClient.feriadosOfflineChile2026.filter { it.fecha >= hoy }
                 listaFeriados = proximosLocales.take(3)
                 estadoFeriados = null
@@ -199,7 +198,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
                 val listaCriterios = criteriosLimpios.map { nombreCrit ->
                     CriterioRubrica(
-                        rubricaId = 0, // El DAO asignará el ID real en la transacción
+                        rubricaId = 0,
                         nombre = nombreCrit,
                         puntajeMaximo = puntajeMaximoNivel
                     )
@@ -375,7 +374,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     fun cargarEvaluaciones() {
         viewModelScope.launch {
             val locales = dao.obtenerTodasEvaluaciones()
-            listaEvaluaciones = locales
+            listaEvaluaciones = locales.distinctBy { it.id }
 
             try {
                 val pendientes = dao.obtenerEvaluacionesPendientesSync()
@@ -392,9 +391,17 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
                 val remotas = ApiClient.evaluacionService.obtenerEvaluaciones()
                 if (remotas.isNotEmpty()) {
-                    val localesPorId = dao.obtenerTodasEvaluaciones().associateBy { it.id }
+                    val localesActuales = dao.obtenerTodasEvaluaciones()
+                    val localesPorId = localesActuales.associateBy { it.id }
+
                     val combinadas = remotas.map { rem ->
                         val local = localesPorId[rem.id]
+                            ?: localesActuales.firstOrNull { loc ->
+                                loc.nombreAlumno.trim().equals(rem.nombreAlumno.trim(), ignoreCase = true) &&
+                                        loc.calificacion == rem.calificacion &&
+                                        loc.comentarios.trim() == rem.comentarios.trim()
+                            }
+
                         rem.aEntidadLocal().copy(
                             archivoNombre = local?.archivoNombre,
                             archivoRuta = local?.archivoRuta,
@@ -403,16 +410,26 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                             puntajeTotal = local?.puntajeTotal
                         )
                     }
-                    val idsRemotos = combinadas.map { it.id }.toSet()
-                    val soloLocales = locales.filter { it.id !in idsRemotos }
-                    listaEvaluaciones = soloLocales + combinadas
+
+                    val idsYaIncluidos = combinadas.map { it.id }.toSet()
+                    val clavesRemotas = combinadas.map { claveEvaluacion(it) }.toSet()
+
+                    val soloLocales = localesActuales.filter { loc ->
+                        loc.id !in idsYaIncluidos && claveEvaluacion(loc) !in clavesRemotas
+                    }
+
+                    listaEvaluaciones = (soloLocales + combinadas).distinctBy { it.id }
                 }
                 modoOfflineActivo = false
             } catch (_: Exception) {
                 modoOfflineActivo = true
-                listaEvaluaciones = dao.obtenerTodasEvaluaciones()
+                listaEvaluaciones = dao.obtenerTodasEvaluaciones().distinctBy { it.id }
             }
         }
+    }
+
+    private fun claveEvaluacion(eval: Evaluacion): String {
+        return "${eval.nombreAlumno.trim().lowercase()}_${eval.calificacion}_${eval.comentarios.trim()}"
     }
 
     fun eliminarEvaluacion(evaluacion: Evaluacion) {
@@ -422,6 +439,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     withContext(Dispatchers.IO) { File(ruta).delete() }
                 }
                 dao.eliminarEvaluacion(evaluacion)
+                dao.eliminarEvaluacionPorContenido(
+                    nombreAlumno = evaluacion.nombreAlumno,
+                    calificacion = evaluacion.calificacion,
+                    comentarios = evaluacion.comentarios
+                )
 
                 try {
                     if (evaluacion.id > 0) {

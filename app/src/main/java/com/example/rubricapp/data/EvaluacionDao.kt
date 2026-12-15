@@ -95,4 +95,14 @@ interface EvaluacionDao {
 
     @Delete
     suspend fun eliminarEvaluacion(evaluacion: Evaluacion): Int
+
+    @Query(
+        "DELETE FROM evaluaciones WHERE nombreAlumno = :nombreAlumno " +
+                "AND calificacion = :calificacion AND comentarios = :comentarios"
+    )
+    suspend fun eliminarEvaluacionPorContenido(
+        nombreAlumno: String,
+        calificacion: Double,
+        comentarios: String
+    ): Int
 }
